@@ -986,3 +986,31 @@ table.list tr.cut-net td { background: var(--tint); padding-top: 2px; padding-bo
 .mp-len { font-weight: 700; color: var(--accent); margin: 10px 0 6px; }
 .mp-side { background: var(--tint, #f3f8f5); border-radius: 10px; padding: 9px 13px; font-size: 14px; line-height: 1.6; }
 .mp-warn { background: #fbf3e4; color: #8a5a14; border-radius: 10px; padding: 9px 13px; font-size: 14px; margin-top: 8px; }
+
+/* 결산 표 머리줄 따라오기 (stickyHead.ts) */
+table.list.review thead th { position: relative; z-index: 3; background: var(--card); box-shadow: inset 0 -2px 0 var(--line); }
+table.list.review thead th.nextb { background: var(--tint); }
+.tablewrap.fits { overflow: visible; }
+.tablewrap.fits > table.list.review thead th { position: sticky; top: var(--toph, 62px); }
+html[data-look='soft'] table.list.review thead th:not(.nextb) { background: #FAF9F4; }
+
+/* 로드맵 버전 비교: 큰 목표 3개만 */
+.vs-one { background: var(--tint); border-radius: 10px; padding: 14px 20px; margin-top: 8px; display: grid; grid-template-columns: 150px repeat(3, 1fr); align-items: center; font-size: 16px; }
+.vs-one .vs-t { color: var(--accent); font-size: 17px; word-break: keep-all; padding-right: 20px; }
+.vs-one .vs-i { white-space: nowrap; }
+.vs-one small { display: block; color: #857b74; font-size: 14px; }
+.vs-one em { font-size: 14.5px; margin-left: 5px; }
+.cf.narrow .vs-one { align-items: start; grid-template-columns: repeat(3, 1fr); row-gap: 6px; padding: 12px 14px; font-size: 15px; }
+.cf.narrow .vs-one .vs-t { grid-column: 1 / -1; }
+.cf.narrow .vs-one em { display: block; margin-left: 0; }
+.vs-row { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 16px; }
+.vs-row small { color: var(--muted); margin-right: 5px; }
+.vs-row .vs-i b { font-weight: 600; }
+.vs-row em { font-style: normal; font-weight: 700; margin-left: 4px; }
+
+/* 새해 계획 화면의 중장기로드맵 표 (좁으면 옆으로 밀기) */
+.planlong table.cf-table.lri { min-width: 980px; font-size: 15.5px; }
+.planlong table.cf-table.lri tr.lri-txt td { font-size: 14.5px; }
+/* 새해 계획 카페 이미지 머니노트: 달 이름·점도 숫자처럼 오른쪽 맞춤 */
+.cf.anp table.anp-mn th:not(:first-child), .cf.anp table.anp-mn td.muted { text-align: right; padding-right: 4px; }
+.cf.anp table.anp-mn th:first-child { text-align: left; }

@@ -10,6 +10,7 @@ import { api } from './api';
 import { GROUP_ICON, Icon, UiIcon } from './Icon';
 import type { Boot, Toast } from './data';
 import { TxForm } from './TxForm';
+import { useFollowToday, useKept } from './keep';
 import { Quick } from './Quick';
 
 interface MonthData {
@@ -138,7 +139,8 @@ function StartBudget({ lines, month, onError, toast, reload }: { lines: BudgetLi
 export function Home({ boot, onError, toast, go, reloadBoot }: { boot: Boot; onError: (e: unknown) => void; toast: Toast; go: (hash: string) => void; reloadBoot: () => void }) {
   const [periodPop, setPeriodPop] = useState(false);
   const cover = useLookImage('cover', boot.coverVer);
-  const [month, setMonth] = useState(monthOf(boot.today));
+  const [month, setMonth] = useKept('home.month', monthOf(boot.today));
+  useFollowToday(monthOf(boot.today), setMonth);
   const [d, setD] = useState<MonthData | null>(null);
   const load = useCallback(() => api<MonthData>(`/month?month=${month}`).then(setD).catch(onError), [month, onError]);
   useEffect(() => void load(), [load]);

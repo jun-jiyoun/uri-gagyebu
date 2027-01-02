@@ -5,6 +5,7 @@ import { isSpending, type Group, type Tx } from '../shared/types';
 import { api } from './api';
 import type { Boot } from './data';
 import { DateInput } from './DateInput';
+import { useFollowToday } from './keep';
 import { ItemChips, useItemSuggest } from './ItemChips';
 import { Cuts } from './Cuts';
 
@@ -22,6 +23,7 @@ export function TxForm({ boot, tx, onDone, onCancel, onDelete, onError, onCutsCh
   const catOf = (id: string | null) => boot.categories.find((c) => c.id === id);
   const startKind: Kind = tx ? (tx.categoryId ? (catOf(tx.categoryId)?.grp ?? 'var') : 'transfer') : 'var';
   const [date, setDate] = useState(tx?.date ?? boot.today);
+  useFollowToday(boot.today, setDate, !tx);
   const [kind, setKind] = useState<Kind>(startKind);
   const [categoryId, setCategoryId] = useState<string | null>(tx?.categoryId ?? null);
   const [amount, setAmount] = useState(tx ? won(tx.amount) : '');

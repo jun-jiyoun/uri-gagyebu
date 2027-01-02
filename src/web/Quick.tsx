@@ -6,6 +6,7 @@ import { isSpending, type Group, type Tx } from '../shared/types';
 import { api } from './api';
 import { ItemChips, useItemSuggest } from './ItemChips';
 import type { Boot, Toast, TxList } from './data';
+import { useFollowToday } from './keep';
 import { Icon } from './Icon';
 import { DateInput } from './DateInput';
 
@@ -30,6 +31,7 @@ export function Quick({ boot, onError, toast, go, embedded = false, onSaved }: {
   const [from, setFrom] = useState(() => mem('from'));
   const [to, setTo] = useState(() => mem('to'));
   const [date, setDate] = useState(boot.today);
+  useFollowToday(boot.today, setDate);
   const [busy, setBusy] = useState(false);
   const [recent, setRecent] = useState<Tx[]>([]);
   const amtRef = useRef<HTMLInputElement>(null);

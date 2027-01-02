@@ -10,6 +10,7 @@ import { AssetTrend } from './Review';
 import { CafeOptions, ImageButtons, ShortImage, ShortPlanSection, uptoOf, useCafePrefs, type ShortData } from './Roadmap';
 import { MoneyPlan } from './Plan';
 import { MoneyNote } from './MoneyNote';
+import { LongBlocks, snapOf, type LongData } from './LongRoadmap';
 
 interface Judged { id: string; month: string; section: string; kind: 'num' | 'text'; categoryId: string | null; limitAmount: number | null; body: string; result: string | null; auto: string | null }
 interface YearRec { year: string; saveTarget: number | null; saveActual: number | null; returnBp: number | null; endAssets: number | null; memo: string }
@@ -355,6 +356,11 @@ function NoteBox({ year, section, value, placeholder, onSaved, onError }: { year
 
 // ② 새해 계획: 이미 있는 화면(머니노트·머니플랜·단기로드맵 계획·중장기로드맵)을 모아 보기 + 새해 다짐
 function PlanTab({ d, next, go, onError, setD, household, toast, boot }: { d: AnnualData; next: string; go: (h: string) => void; onError: (e: unknown) => void; setD: (d: AnnualData) => void; household: string; toast: Toast; boot: Boot }) {
+  const [long, setLong] = useState<LongData | null>(null);
+  useEffect(() => {
+    setLong(null);
+    api<LongData>(`/roadmap/long?year=${next}`).then(setLong).catch(onError);
+  }, [next, onError]);
   return (
     <>
       <p className="muted small">{next}년 계획을 이 한 페이지에서 모두 해요. 여기서 고친 것은 머니플랜·로드맵 메뉴에도 똑같이 들어가요(같은 숫자).</p>
@@ -362,18 +368,35 @@ function PlanTab({ d, next, go, onError, setD, household, toast, boot }: { d: An
       <MoneyNote boot={boot} onError={onError} toast={toast} go={go} initial={{ year: next }} embedded />
       <h2 className="sec">3. {next}년 단기로드맵 계획</h2>
       <ShortPlanSection year={next} onError={onError} toast={toast} />
-      <h2 className="sec">4·5. 중장기로드맵</h2>
-      <div className="card row">
-        <span>{next} 로드맵은 {d.year} 로드맵을 이어받아 만들어요 (나이 +1, 실제 연말 자산에서 시작).</span>
-        <span className="spacer" />
-        <button className="btn main" onClick={() => go(`#/roadmap?tab=long&year=${next}`)}>
-          {next} 로드맵 열기 →
-        </button>
-      </div>
+      <h2 className="sec">4·5. 중장기로드맵{long?.plan ? ` (${long.plan.span}년)` : ''}</h2>
+      {long?.plan ? (
+        <div className="card">
+          <div className="row">
+            <span className="muted small">단위 만 원</span>
+            <span className="spacer" />
+            <button className="btn sm" onClick={() => go(`#/roadmap?tab=long&year=${next}`)}>
+              로드맵 고치기 →
+            </button>
+          </div>
+          <div className="tablewrap planlong">
+            <LongBlocks snap={snapOf(long)} size={10} />
+          </div>
+        </div>
+      ) : (
+        long && (
+          <div className="card row">
+            <span>{next} 로드맵은 {d.year} 로드맵을 이어받아 만들어요 (나이 +1, 실제 연말 자산에서 시작).</span>
+            <span className="spacer" />
+            <button className="btn main" onClick={() => go(`#/roadmap?tab=long&year=${next}`)}>
+              {next} 로드맵 만들기 →
+            </button>
+          </div>
+        )
+      )}
       <h2 className="sec">{next}년 돈 관리 다짐</h2>
       <NoteBox year={d.year} section="plan" value={d.notes.plan ?? ''} placeholder={`${next}년엔 이렇게: 저축 목표, 줄일 것, 꼭 할 것`} onSaved={(v) => setD({ ...d, notes: { ...d.notes, plan: v } })} onError={onError} />
       <h2 className="sec">카페 이미지 — {next} 계획</h2>
-      <PlanImage year={next} household={household} note={d.notes.plan ?? ''} onError={onError} toast={toast} categories={boot.categories} />
+      <PlanImage year={next} household={household} note={d.notes.plan ?? ''} onError={onError} toast={toast} categories={boot.categories} long={long} />
     </>
   );
 }
@@ -505,10 +528,10 @@ function ReviewImage({ d, household, toast, onError }: { d: AnnualData; househol
   );
 }
 
-// ---------- 연간 카페 이미지 ② 새해 계획: 머니플랜 + 머니노트 + 새해 다짐 ----------
+// ---------- 연간 카페 이미지 ② 새해 계획: 머니플랜 + 머니노트 + 중장기로드맵(전체 해) + 새해 다짐 ----------
 interface PlanM { month: string; inc: number; fix: number; var: number; spc: number; save: number }
 interface MNote { id: string; categoryId: string; month: string; title: string; amount: number }
-function PlanImage({ year, household, note, onError, toast, categories }: { year: string; household: string; note: string; onError: (e: unknown) => void; toast: Toast; categories: Category[] }) {
+function PlanImage({ year, household, note, onError, toast, categories, long }: { long: LongData | null; year: string; household: string; note: string; onError: (e: unknown) => void; toast: Toast; categories: Category[] }) {
   const ref = useRef<HTMLDivElement>(null);
   const p = useCafePrefs();
   const [plan, setPlan] = useState<PlanM[] | null>(null);
@@ -574,7 +597,7 @@ function PlanImage({ year, household, note, onError, toast, categories }: { year
               ))}
             </tbody>
           </table>
-          <div className="an-sec">2. 머니노트 <span>달마다 특별지출 (생일·명절·경조사·세금·여행…) · 단위 원</span></div>
+          <div className="an-sec">2. 머니노트 <span>달마다 특별지출 (생일·명절·경조사·세금·여행…) · 단위 만 원</span></div>
           <table className="cf-table an-t anp-t anp-mn">
             <thead>
               <tr>
@@ -595,12 +618,12 @@ function PlanImage({ year, household, note, onError, toast, categories }: { year
                       const v = cell(c.id, mm);
                       return (
                         <td key={mm} className={v ? 'money' : 'muted'}>
-                          {v ? won(v) : '·'}
+                          {v ? man(v) : '·'}
                         </td>
                       );
                     })}
                     <td className="money">
-                      <b>{won(tot)}</b>
+                      <b>{man(tot)}</b>
                     </td>
                   </tr>
                 );
@@ -609,20 +632,26 @@ function PlanImage({ year, household, note, onError, toast, categories }: { year
                 <td>달 합계</td>
                 {months.map((mm) => (
                   <td key={mm} className="money">
-                    {monthTotal(mm) ? won(monthTotal(mm)) : ''}
+                    {monthTotal(mm) ? man(monthTotal(mm)) : ''}
                   </td>
                 ))}
-                <td className="money">{won(notes.reduce((x, n) => x + n.amount, 0))}</td>
+                <td className="money">{man(notes.reduce((x, n) => x + n.amount, 0))}</td>
               </tr>
             </tbody>
           </table>
+          {long?.plan && (
+            <>
+              <div className="an-sec">3. {long.plan.span}년 로드맵 <span>단위 만 원</span></div>
+              <LongBlocks snap={snapOf(long)} size={p.layout === 'wide' ? 10 : 5} />
+            </>
+          )}
           {note.trim() && (
             <div className="cf-fb">
               <div className="cf-fbt">{year}년 돈 관리 다짐</div>
               <div className="cf-note">{note.trim()}</div>
             </div>
           )}
-          <div className="cf-foot">머니플랜 만 원 · 머니노트 원 · 단기로드맵·중장기로드맵은 따로 붙여요</div>
+          <div className="cf-foot">단위 만 원</div>
         </div>
       </div>
     </div>

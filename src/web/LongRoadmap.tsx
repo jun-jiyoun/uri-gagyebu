@@ -529,35 +529,31 @@ const monthName = (m: string) => `${Number(m.slice(5))}월`;
 /** month보다 앞에 저장한 마지막 버전 */
 export const prevVersionOf = (d: LongData, month: string) => [...d.versions].reverse().find((v) => v.month < month)?.month ?? null;
 
-/** 이정표 비교 한 줄: '10억 2034 → 2035 (1년 늦어짐)' 처럼 바뀐 것만 */
-export function ShiftLine({ now, prev, prevMonth, hideMoney = false }: { now: LongSnap; prev: LongSnap | null; prevMonth: string | null; hideMoney?: boolean }) {
-  if (!prev || !prevMonth) return <span className="muted">비교할 지난 버전이 아직 없어요 — 이번 달 버전을 저장해 두면 다음 달부터 비교돼요.</span>;
+/** 지난 버전과 달라진 목표 가운데 처음·중간·마지막 3개만 (다 늘어놓으면 어수선함 — 선생님 2026-12-29) */
+function topShifts(now: LongSnap, prev: LongSnap) {
   const ms = [...new Set([...now.milestones, ...prev.milestones])].sort((a, b) => a - b);
-  const shifts = compareMilestones(calcSnap(now), calcSnap(prev), ms).filter((x) => x.before !== x.after);
-  const lastNow = calcSnap(now).at(-1);
-  const lastPrev = calcSnap(prev).at(-1);
-  const endDiff = lastNow && lastPrev && lastNow.y === lastPrev.y ? lastNow.total - lastPrev.total : null;
-  return (
-    <span>
-      <b>{monthName(prevMonth)} 버전과 비교</b>{' '}
-      {shifts.length === 0 ? (
-        <>· 목표 달성 연도 그대로</>
-      ) : (
-        shifts.map((x) => (
-          <span key={x.amount}>
-            {' '}
-            · {eok(x.amount)} {x.before ?? '—'} → {x.after ?? '—'}
-            {x.diff !== null && x.diff !== 0 && <em className={x.diff > 0 ? 'bad' : 'good'}> ({Math.abs(x.diff)}년 {x.diff > 0 ? '늦어짐' : '당겨짐'})</em>}
-          </span>
-        ))
-      )}
-      {!hideMoney && endDiff !== null && endDiff !== 0 && (
-        <>
-          {' '}
-          · {lastNow!.y}년 합계 <em className={endDiff < 0 ? 'bad' : 'good'}>{endDiff > 0 ? '+' : '−'}{man(Math.abs(endDiff))}</em>
-        </>
-      )}
+  const all = compareMilestones(calcSnap(now), calcSnap(prev), ms).filter((x) => x.before !== x.after);
+  return all.length <= 3 ? all : [all[0], all[Math.floor((all.length - 1) / 2)], all[all.length - 1]];
+}
+const NO_PREV = '비교할 지난 버전이 아직 없어요 — 이번 달 버전을 저장해 두면 다음 달부터 비교돼요.';
+
+/** 지난 버전과 비교: 목표 3개의 달성 연도 (image=카페 이미지용 상자, 아니면 버전 줄의 짧은 글) */
+export function ShiftLine({ now, prev, prevMonth, image = false }: { now: LongSnap; prev: LongSnap | null; prevMonth: string | null; image?: boolean }) {
+  if (!prev || !prevMonth) return image ? <div className="rm-line"><span className="muted">{NO_PREV}</span></div> : <span className="muted">{NO_PREV}</span>;
+  const items = topShifts(now, prev).map((x) => (
+    <span key={x.amount} className="vs-i">
+      <small>{eok(x.amount)}</small>
+      <b>
+        {x.before ?? '—'} → {x.after ?? '—'}
+      </b>
+      {x.diff !== null && x.diff !== 0 && <em className={x.diff > 0 ? 'bad' : 'good'}>{x.diff > 0 ? '+' : '−'}{Math.abs(x.diff)}년</em>}
     </span>
+  ));
+  return (
+    <div className={image ? 'vs-one' : 'vs-row'}>
+      <b className="vs-t">{monthName(prevMonth)} 버전과 비교</b>
+      {items.length ? items : <span>목표 달성 연도 그대로</span>}
+    </div>
   );
 }
 
@@ -595,17 +591,136 @@ function VersionBar({ d, setD, month, onError, toast }: { d: LongData; setD: (d:
   );
 }
 
-// ---------- 카페 이미지 3: 중장기로드맵 (결산·단기와 같은 폭, 5년씩) ----------
-export function LongImage({ snap, prev, prevMonth, month, feedback, household, toast, onError, actuals }: { snap: LongSnap; prev: LongSnap | null; prevMonth: string | null; month: string; feedback: string; household: string; toast: Toast; onError: (e: unknown) => void; actuals?: LongData['actuals'] }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const p = useCafePrefs();
+/** 로드맵 표 전체 (30년이면 30년 모두, size해씩 한 줄) — 카페 이미지·새해 계획 화면이 함께 씀 */
+export function LongBlocks({ snap, actuals, size }: { snap: LongSnap; actuals?: LongData['actuals']; size: number }) {
   const rows = calcSnap(snap);
   const midEnd = rows[0].y + 9;
-  const size = p.layout === 'wide' ? 10 : 5;
   const blocks: LongYear[][] = [];
   for (let i = 0; i < rows.length; i += size) blocks.push(rows.slice(i, i + size));
   const noteOf = (rowId: string, y: number) => snap.notes.find((n) => n.rowId === rowId && n.y === y)?.body ?? '';
   const picOf = (rowId: string, y: number) => snap.notes.find((n) => n.rowId === rowId && n.y === y)?.photo ?? null;
+  return (
+    <>
+      {blocks.map((b, bi) => {
+        const mid = b[0].y <= midEnd;
+        const textRows = snap.rows.filter((r) => mid || b.some((x) => noteOf(r.id, x.y) || picOf(r.id, x.y)));
+        return (
+          <div key={bi}>
+            {(bi === 0 || b[0].y === midEnd + 1) && (
+              <div className="lri-head">
+                {mid ? '중기로드맵' : '장기로드맵'} <span>{mid ? `${rows[0].y}~${midEnd}` : `${midEnd + 1}~${rows[rows.length - 1].y}`}</span>
+              </div>
+            )}
+            <table className="cf-table lri">
+              <thead>
+                <tr>
+                  <th />
+                  {b.map((r) => (
+                    <th key={r.y} className={r.crisis ? 'crisis' : ''} data-c={r.crisis || undefined}>
+                      {r.crisis && <Zap size={13} strokeWidth={2.6} style={{ verticalAlign: '-2px' }} />}
+                      {r.y}
+                    </th>
+                  ))}
+                </tr>
+              </thead>
+              <tbody>
+                {b.some((r) => r.milestones.length) && (
+                  <tr className="lri-ms">
+                    <td>금액</td>
+                    {b.map((r) => (
+                      <td key={r.y} data-c={r.crisis || undefined}>{r.milestones.map(eok).join(' ')}</td>
+                    ))}
+                  </tr>
+                )}
+                <tr className="lri-age">
+                  <td>나이</td>
+                  {b.map((r) => (
+                    <td key={r.y} data-c={r.crisis || undefined}>{r.age}</td>
+                  ))}
+                </tr>
+                <tr>
+                  <td>투자자산</td>
+                  {b.map((r) => (
+                    <td key={r.y} data-c={r.crisis || undefined} className="money">
+                      {man(r.invest)}
+                    </td>
+                  ))}
+                </tr>
+                <tr>
+                  <td>저축액</td>
+                  {b.map((r) => (
+                    <td key={r.y} data-c={r.crisis || undefined} className="money">
+                      {man(r.saving)}
+                    </td>
+                  ))}
+                </tr>
+                <tr className="cf-sum">
+                  <td>합계</td>
+                  {b.map((r) => (
+                    <td key={r.y} data-c={r.crisis || undefined} className="money">
+                      {man(r.total)}
+                    </td>
+                  ))}
+                </tr>
+                {actuals && b.some((r) => actuals.find((a) => a.y === r.y)) && (
+                  <>
+                    <tr className="lri-actual">
+                      <td>실제</td>
+                      {b.map((r) => {
+                        const a = actuals.find((x) => x.y === r.y);
+                        return (
+                          <td key={r.y} data-c={r.crisis || undefined} className={a ? 'money' : ''}>
+                            {a ? man(a.override ?? a.auto) : ''}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                    <tr className="lri-diff">
+                      <td>차이</td>
+                      {b.map((r) => {
+                        const a = actuals.find((x) => x.y === r.y);
+                        const v = a ? (a.override ?? a.auto) - r.total : null;
+                        return (
+                          <td key={r.y} data-c={r.crisis || undefined} className={v === null ? '' : `money ${v < 0 ? 'bad' : 'good'}`}>
+                            {v === null ? '' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${man(Math.abs(v))}`}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  </>
+                )}
+                <tr className="lri-rate">
+                  <td>수익률</td>
+                  {b.map((r) => (
+                    <td key={r.y} data-c={r.crisis || undefined} className={r.rateBp < 0 ? 'bad' : ''}>
+                      {pctText(r.rateBp)}
+                    </td>
+                  ))}
+                </tr>
+                {textRows.map((tr, i) => (
+                  <tr key={tr.id} className={`lri-txt ${i === 0 ? 'first' : ''}`}>
+                    <td>{tr.name}</td>
+                    {b.map((r) => (
+                      <td key={r.y} data-c={r.crisis || undefined}>
+                        {picOf(tr.id, r.y) && <img className="lri-photo" src={picOf(tr.id, r.y)!} alt="" />}
+                        {noteOf(tr.id, r.y)}
+                      </td>
+                    ))}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        );
+      })}
+    </>
+  );
+}
+
+// ---------- 카페 이미지 3: 중장기로드맵 (결산·단기와 같은 폭, 5년씩) ----------
+export function LongImage({ snap, prev, prevMonth, month, feedback, household, toast, onError, actuals }: { snap: LongSnap; prev: LongSnap | null; prevMonth: string | null; month: string; feedback: string; household: string; toast: Toast; onError: (e: unknown) => void; actuals?: LongData['actuals'] }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const p = useCafePrefs();
   return (
     <div>
       <div className="card">
@@ -625,121 +740,8 @@ export function LongImage({ snap, prev, prevMonth, month, feedback, household, t
             </b>
             <span>단위 만 원</span>
           </div>
-          {blocks.map((b, bi) => {
-            const mid = b[0].y <= midEnd;
-            const textRows = snap.rows.filter((r) => mid || b.some((x) => noteOf(r.id, x.y) || picOf(r.id, x.y)));
-            return (
-              <div key={bi}>
-                {(bi === 0 || b[0].y === midEnd + 1) && (
-                  <div className="lri-head">
-                    {mid ? '중기로드맵' : '장기로드맵'} <span>{mid ? `${rows[0].y}~${midEnd}` : `${midEnd + 1}~${rows[rows.length - 1].y}`}</span>
-                  </div>
-                )}
-                <table className="cf-table lri">
-                  <thead>
-                    <tr>
-                      <th />
-                      {b.map((r) => (
-                        <th key={r.y} className={r.crisis ? 'crisis' : ''} data-c={r.crisis || undefined}>
-                          {r.crisis && <Zap size={13} strokeWidth={2.6} style={{ verticalAlign: '-2px' }} />}
-                          {r.y}
-                        </th>
-                      ))}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {b.some((r) => r.milestones.length) && (
-                      <tr className="lri-ms">
-                        <td>금액</td>
-                        {b.map((r) => (
-                          <td key={r.y} data-c={r.crisis || undefined}>{r.milestones.map(eok).join(' ')}</td>
-                        ))}
-                      </tr>
-                    )}
-                    <tr className="lri-age">
-                      <td>나이</td>
-                      {b.map((r) => (
-                        <td key={r.y} data-c={r.crisis || undefined}>{r.age}</td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td>투자자산</td>
-                      {b.map((r) => (
-                        <td key={r.y} data-c={r.crisis || undefined} className="money">
-                          {man(r.invest)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr>
-                      <td>저축액</td>
-                      {b.map((r) => (
-                        <td key={r.y} data-c={r.crisis || undefined} className="money">
-                          {man(r.saving)}
-                        </td>
-                      ))}
-                    </tr>
-                    <tr className="cf-sum">
-                      <td>합계</td>
-                      {b.map((r) => (
-                        <td key={r.y} data-c={r.crisis || undefined} className="money">
-                          {man(r.total)}
-                        </td>
-                      ))}
-                    </tr>
-                    {actuals && b.some((r) => actuals.find((a) => a.y === r.y)) && (
-                      <>
-                        <tr className="lri-actual">
-                          <td>실제</td>
-                          {b.map((r) => {
-                            const a = actuals.find((x) => x.y === r.y);
-                            return (
-                              <td key={r.y} data-c={r.crisis || undefined} className={a ? 'money' : ''}>
-                                {a ? man(a.override ?? a.auto) : ''}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                        <tr className="lri-diff">
-                          <td>차이</td>
-                          {b.map((r) => {
-                            const a = actuals.find((x) => x.y === r.y);
-                            const v = a ? (a.override ?? a.auto) - r.total : null;
-                            return (
-                              <td key={r.y} data-c={r.crisis || undefined} className={v === null ? '' : `money ${v < 0 ? 'bad' : 'good'}`}>
-                                {v === null ? '' : `${v > 0 ? '+' : v < 0 ? '−' : ''}${man(Math.abs(v))}`}
-                              </td>
-                            );
-                          })}
-                        </tr>
-                      </>
-                    )}
-                    <tr className="lri-rate">
-                      <td>수익률</td>
-                      {b.map((r) => (
-                        <td key={r.y} data-c={r.crisis || undefined} className={r.rateBp < 0 ? 'bad' : ''}>
-                          {pctText(r.rateBp)}
-                        </td>
-                      ))}
-                    </tr>
-                    {textRows.map((tr, i) => (
-                      <tr key={tr.id} className={`lri-txt ${i === 0 ? 'first' : ''}`}>
-                        <td>{tr.name}</td>
-                        {b.map((r) => (
-                          <td key={r.y} data-c={r.crisis || undefined}>
-                            {picOf(tr.id, r.y) && <img className="lri-photo" src={picOf(tr.id, r.y)!} alt="" />}
-                            {noteOf(tr.id, r.y)}
-                          </td>
-                        ))}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            );
-          })}
-          <div className="rm-line">
-            <ShiftLine now={snap} prev={prev} prevMonth={prevMonth} hideMoney={p.hideMoney} />
-          </div>
+          <LongBlocks snap={snap} actuals={actuals} size={p.layout === 'wide' ? 10 : 5} />
+          <ShiftLine now={snap} prev={prev} prevMonth={prevMonth} image />
           {feedback.trim() && p.withFb && (
             <div className="cf-fb">
               <div className="cf-fbt">피드백</div>

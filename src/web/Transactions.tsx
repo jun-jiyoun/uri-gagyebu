@@ -11,19 +11,20 @@ import { TxRow } from './TxRow';
 import { BatchFixed } from './BatchFixed';
 import { CardSettle } from './CardSettle';
 import { DateInput } from './DateInput';
+import { useKept } from './keep';
 
 type Period = 'week' | 'lastweek' | 'month' | 'last' | 'year' | 'all' | 'custom';
 
 export function Transactions({ boot, onError, toast, initial }: { boot: Boot; onError: (e: unknown) => void; toast: Toast; initial?: { account?: string; category?: string; month?: string; grp?: string; day?: string } }) {
   const thisMonth = monthOf(boot.today);
-  const [period, setPeriod] = useState<Period>(initial?.month || initial?.day ? 'custom' : 'month');
+  const [period, setPeriod] = useKept<Period>('tx.period', initial?.month || initial?.day ? 'custom' : 'month');
   // 한 달 = 시작일 설정을 따름 (1일 시작이면 1일~말일)
-  const [from, setFrom] = useState(initial?.day ?? monthRange(initial?.month ?? thisMonth).from);
-  const [to, setTo] = useState(initial?.day ?? monthRange(initial?.month ?? thisMonth).to);
-  const [q, setQ] = useState('');
-  const [account, setAccount] = useState(initial?.account ?? '');
-  const [grps, setGrps] = useState<string[]>(initial?.grp ? initial.grp.split(',') : []);
-  const [category, setCategory] = useState(initial?.category ?? '');
+  const [from, setFrom] = useKept('tx.from', initial?.day ?? monthRange(initial?.month ?? thisMonth).from);
+  const [to, setTo] = useKept('tx.to', initial?.day ?? monthRange(initial?.month ?? thisMonth).to);
+  const [q, setQ] = useKept('tx.q', '');
+  const [account, setAccount] = useKept('tx.account', initial?.account ?? '');
+  const [grps, setGrps] = useKept<string[]>('tx.grps', initial?.grp ? initial.grp.split(',') : []);
+  const [category, setCategory] = useKept('tx.category', initial?.category ?? '');
   const [list, setList] = useState<TxList | null>(null);
   const [editing, setEditing] = useState<Tx | null | 'new'>(null);
   // 골라서 합계: 체크한 거래의 금액을 더해 아래에 보여 줌 (용돈으로 막을 카드값 계산 등)

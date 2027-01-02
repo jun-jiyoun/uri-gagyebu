@@ -12,6 +12,7 @@ import { MonthValuations } from './Valuations';
 import { NoSpendMini, NoSpendStat } from './NoSpend';
 import { NewBadge } from './NewBadge';
 import { useStickers } from './Look';
+import { useStickyHead } from './stickyHead';
 import { copyImage, saveImages } from './imageSave';
 import { CafeOptions, inRows, ShortImage, uptoOf, useCafePrefs, type ShortData } from './Roadmap';
 import { LongImageFor, type LongData } from './LongRoadmap';
@@ -72,9 +73,22 @@ const pct = (r: number | null) => (r === null ? '—' : `${Math.round(r * 100)}%
 // 한 달이 시작하고 10일 동안은 끝난 달(지난달) 결산을 먼저 — 시작일 설정을 따름
 const defaultMonth = (today: string) => (dayOfMonth(today) <= 10 ? addMonths(monthOf(today), -1) : monthOf(today));
 
+const SEEN_KEY = 'gb_review_seen';
+function readSeen(): { month: string; step: StepKey } | null {
+  try {
+    const x = JSON.parse(sessionStorage.getItem(SEEN_KEY) ?? 'null');
+    return x && /^\d{4}-\d{2}$/.test(x.month) && STEPS.some((s) => s.key === x.step) ? x : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Review({ boot, onError, toast, go, initialMonth }: { boot: Boot; onError: (e: unknown) => void; toast: Toast; go: (h: string) => void; initialMonth?: string }) {
-  const [month, setMonth] = useState(initialMonth ?? defaultMonth(boot.today));
-  const [step, setStep] = useState<StepKey>('var');
+  // 자동 새로고침·다른 화면에 다녀와도 보던 달과 단계 그대로 (창을 닫으면 잊음)
+  const [seen] = useState(readSeen);
+  const [month, setMonth] = useState(initialMonth ?? seen?.month ?? defaultMonth(boot.today));
+  const [step, setStep] = useState<StepKey>(seen && seen.month === month ? seen.step : 'var');
+  useEffect(() => sessionStorage.setItem(SEEN_KEY, JSON.stringify({ month, step })), [month, step]);
   const [assetKey, setAssetKey] = useState(0); // 평가금액을 적으면 자산 추이 그래프를 다시 그림
   const [d, setD] = useState<ReviewData | null>(null);
   const load = useCallback(() => api<ReviewData>(`/review?month=${month}`).then(setD).catch(onError), [month, onError]);
@@ -247,6 +261,7 @@ function PledgeBar({ grp, d, boot, onError, reload }: { grp: 'var' | 'fix' | 'in
 
 // ---------- ②③ 변동·고정 지출: 기준표 + 원인 ----------
 function SpendSection({ grp, d, boot, onError, reload, go, setD, toast }: { grp: 'var' | 'fix' | 'spc'; d: ReviewData; boot: Boot; onError: (e: unknown) => void; reload: () => void; go: (h: string) => void; setD: (x: ReviewData) => void; toast: Toast }) {
+  useStickyHead();
   // 이번 달·지난달에 쓴 게 있거나, 이번 달·다음 달 예산이 잡힌 줄
   const lines = d.lines.filter((l) => l.category.grp === grp && (l.budget > 0 || l.actual > 0 || l.prevActual > 0 || (d.nextBudgets[l.category.id] ?? 0) > 0));
   // 기록이 없어 표에 안 나온 카테고리 (처음 시작한 달 · 새로 만든 카테고리) — 다음 달 예산만 적을 수 있게
@@ -632,6 +647,7 @@ function NoteInput({ value, placeholder, onSave }: { value: string; placeholder:
 
 // ---------- ④⑤ 수입 · 저축·투자: 계획 대비 달성 ----------
 function GoalSection({ grp, d, boot, onError, reload, toast }: { grp: 'inc' | 'sav'; d: ReviewData; boot: Boot; onError: (e: unknown) => void; reload: () => void; toast: Toast }) {
+  useStickyHead();
   // 칸에 넣는 금액 = 다음 달 계획 전체. 상환표 원금이 저절로 더해지는 카테고리는 그만큼 빼고 저장 (두 번 더해지지 않게)
   const setNext = async (categoryId: string, amount: number) => {
     try {

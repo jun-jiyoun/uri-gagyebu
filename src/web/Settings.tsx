@@ -171,7 +171,7 @@ function Categories({ boot, onError, toast, reloadBoot }: P) {
     api<{ notes: { categoryId: string; month: string; amount: number }[] }>(`/money-notes?year=${monthOf(boot.today).slice(0, 4)}`)
       .then((r) => setMn(r.notes))
       .catch(() => setMn([]));
-  }, [boot.today]);
+  }, [boot]); // 새로고침하면 boot도 새것 → 같이 다시 받음
   const mnSum = (cid: string, month?: string) => mn.filter((n) => n.categoryId === cid && (!month || n.month === month)).reduce((a, n) => a + n.amount, 0);
   async function save() {
     try {

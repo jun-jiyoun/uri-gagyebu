@@ -5,6 +5,7 @@ import { isSpending, type Group } from '../shared/types';
 import { api } from './api';
 import type { Boot } from './data';
 import { DateInput } from './DateInput';
+import { useFollowToday, useKept } from './keep';
 import { ItemChips, useItemSuggest } from './ItemChips';
 
 type Kind = Group | 'transfer';
@@ -18,14 +19,15 @@ const KINDS: { key: Kind; name: string }[] = [
 ];
 
 export function TxRow({ boot, onSaved, onError }: { boot: Boot; onSaved: () => void; onError: (e: unknown) => void }) {
-  const [date, setDate] = useState(boot.today);
-  const [title, setTitle] = useState('');
-  const [kind, setKind] = useState<Kind>('var');
-  const [categoryId, setCategoryId] = useState('');
-  const [from, setFrom] = useState('');
-  const [to, setTo] = useState('');
-  const [amount, setAmount] = useState('');
-  const [memo, setMemo] = useState('');
+  const [date, setDate] = useKept('row.date', boot.today);
+  useFollowToday(boot.today, setDate);
+  const [title, setTitle] = useKept('row.title', '');
+  const [kind, setKind] = useKept<Kind>('row.kind', 'var');
+  const [categoryId, setCategoryId] = useKept('row.cat', '');
+  const [from, setFrom] = useKept('row.from', '');
+  const [to, setTo] = useKept('row.to', '');
+  const [amount, setAmount] = useKept('row.amount', '');
+  const [memo, setMemo] = useKept('row.memo', '');
   const [busy, setBusy] = useState(false);
   const titleRef = useRef<HTMLInputElement>(null);
 
